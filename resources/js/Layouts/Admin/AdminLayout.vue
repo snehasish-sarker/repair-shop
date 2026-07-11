@@ -1,6 +1,6 @@
 <template>
     <div class="min-h-screen xl:flex">
-        <AppSidebar />
+        <AdminSidebar />
 
         <Backdrop />
 
@@ -25,7 +25,7 @@
 
 <script setup lang="ts">
 import AppHeader from '@/components/layout/AppHeader.vue'
-import AppSidebar from '@/components/layout/AppSidebar.vue'
+import AdminSidebar from '@/components/layout/AdminSidebar.vue'
 import Backdrop from '@/components/layout/Backdrop.vue'
 
 import { useSidebar } from '@/composables/useSidebar'
