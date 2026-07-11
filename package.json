@@ -1,0 +1,42 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite"
+    },
+    "devDependencies": {
+        "@tailwindcss/forms": "^0.5.11",
+        "@tailwindcss/typography": "^0.5.20",
+        "@tailwindcss/vite": "^4.3.2",
+        "@tsconfig/node22": "22.0.0",
+        "@types/node": "^26.1.1",
+        "@vitejs/plugin-vue": "^6.0.7",
+        "@vue/tsconfig": "0.7.0",
+        "axios": "^1.11.0",
+        "concurrently": "^9.0.1",
+        "laravel-vite-plugin": "^2.0.0",
+        "tailwindcss": "^4.3.2",
+        "typescript": "5.7.3",
+        "vite": "^7.0.7",
+        "vue-tsc": "2.2.0"
+    },
+    "dependencies": {
+        "@fullcalendar/core": "^6.1.15",
+        "@fullcalendar/daygrid": "^6.1.15",
+        "@fullcalendar/interaction": "^6.1.15",
+        "@fullcalendar/list": "^6.1.15",
+        "@fullcalendar/timegrid": "^6.1.15",
+        "@fullcalendar/vue3": "^6.1.15",
+        "@inertiajs/vue3": "^3.6.1",
+        "apexcharts": "4.7.0",
+        "dropzone": "^6.0.0-beta.2",
+        "flatpickr": "^4.6.13",
+        "jsvectormap": "^1.6.0",
+        "swiper": "^11.2.1",
+        "vue": "^3.5.39",
+        "vue-flatpickr-component": "^11.0.5",
+        "vue3-apexcharts": "1.8.0"
+    }
+}
