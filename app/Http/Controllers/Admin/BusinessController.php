@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\BusinessCurrency;
 use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Services\ResponseService;
@@ -21,11 +22,17 @@ class BusinessController extends Controller
 
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->input('search', ''));
+        $search = trim(
+            (string) $request->input('search', ''),
+        );
+
         $status = $request->input('status');
 
         $perPage = min(
-            max((int) $request->input('per_page', 10), 5),
+            max(
+                (int) $request->input('per_page', 10),
+                5,
+            ),
             100,
         );
 
@@ -36,6 +43,7 @@ class BusinessController extends Controller
                 'slug',
                 'email',
                 'phone',
+                'currency',
                 'status',
                 'created_at',
             ])
@@ -45,17 +53,40 @@ class BusinessController extends Controller
                     $query->where(
                         function ($query) use ($search): void {
                             $query
-                                ->where('name', 'like', "%{$search}%")
-                                ->orWhere('slug', 'like', "%{$search}%")
-                                ->orWhere('email', 'like', "%{$search}%")
-                                ->orWhere('phone', 'like', "%{$search}%");
+                                ->where(
+                                    'name',
+                                    'like',
+                                    "%{$search}%",
+                                )
+                                ->orWhere(
+                                    'slug',
+                                    'like',
+                                    "%{$search}%",
+                                )
+                                ->orWhere(
+                                    'email',
+                                    'like',
+                                    "%{$search}%",
+                                )
+                                ->orWhere(
+                                    'phone',
+                                    'like',
+                                    "%{$search}%",
+                                );
                         },
                     );
                 },
             )
             ->when(
-                in_array($status, ['active', 'inactive'], true),
-                fn ($query) => $query->where('status', $status),
+                in_array(
+                    $status,
+                    ['active', 'inactive'],
+                    true,
+                ),
+                fn ($query) => $query->where(
+                    'status',
+                    $status,
+                ),
             )
             ->latest('id')
             ->paginate($perPage)
@@ -72,10 +103,11 @@ class BusinessController extends Controller
                         'slug' => $business->slug,
                         'email' => $business->email,
                         'phone' => $business->phone,
+                        'currency' => $business->currency->value,
                         'status' => $business->status,
-                        'created_at' => $business->created_at?->format(
-                            'd M Y, h:i A',
-                        ),
+                        'created_at' => $business
+                            ->created_at
+                            ?->format('d M Y, h:i A'),
                     ],
                 ),
 
@@ -94,57 +126,26 @@ class BusinessController extends Controller
             'Admin/Businesses/Create',
             [
                 'statusOptions' => $this->statusOptions(),
+                'currencyOptions' => BusinessCurrency::options(),
             ],
         );
     }
 
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-            'slug' => [
-                'required',
-                'string',
-                'max:255',
-                'alpha_dash',
-                Rule::unique('businesses', 'slug'),
-            ],
-            'email' => [
-                'nullable',
-                'email',
-                'max:255',
-            ],
-            'phone' => [
-                'nullable',
-                'string',
-                'max:30',
-            ],
-            'address' => [
-                'nullable',
-                'string',
-                'max:2000',
-            ],
-            'status' => [
-                'required',
-                Rule::in(['active', 'inactive']),
-            ],
-            'logo' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
-        ]);
+    public function store(
+        Request $request,
+    ): RedirectResponse {
+        $validated = $request->validate(
+            $this->validationRules(),
+        );
 
         try {
             if ($request->hasFile('logo')) {
                 $validated['logo'] = $request
                     ->file('logo')
-                    ->store('businesses/logos', 'public');
+                    ->store(
+                        'businesses/logos',
+                        'public',
+                    );
             }
 
             Business::query()->create($validated);
@@ -160,7 +161,9 @@ class BusinessController extends Controller
                 isset($validated['logo']) &&
                 is_string($validated['logo'])
             ) {
-                Storage::disk('public')->delete($validated['logo']);
+                Storage::disk('public')->delete(
+                    $validated['logo'],
+                );
             }
 
             return $this->responseService->fail(
@@ -169,8 +172,9 @@ class BusinessController extends Controller
         }
     }
 
-    public function edit(Business $business): Response
-    {
+    public function edit(
+        Business $business,
+    ): Response {
         return $this->responseService->render(
             'Admin/Businesses/Edit',
             [
@@ -181,14 +185,18 @@ class BusinessController extends Controller
                     'email' => $business->email,
                     'phone' => $business->phone,
                     'address' => $business->address,
+                    'currency' => $business->currency->value,
                     'status' => $business->status,
                     'logo' => $business->logo,
                     'logo_url' => $business->logo
-                        ? Storage::disk('public')->url($business->logo)
+                        ? Storage::disk('public')->url(
+                            $business->logo,
+                        )
                         : null,
                 ],
 
                 'statusOptions' => $this->statusOptions(),
+                'currencyOptions' => BusinessCurrency::options(),
             ],
         );
     }
@@ -197,46 +205,9 @@ class BusinessController extends Controller
         Request $request,
         Business $business,
     ): RedirectResponse {
-        $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-            'slug' => [
-                'required',
-                'string',
-                'max:255',
-                'alpha_dash',
-                Rule::unique('businesses', 'slug')
-                    ->ignore($business->id),
-            ],
-            'email' => [
-                'nullable',
-                'email',
-                'max:255',
-            ],
-            'phone' => [
-                'nullable',
-                'string',
-                'max:30',
-            ],
-            'address' => [
-                'nullable',
-                'string',
-                'max:2000',
-            ],
-            'status' => [
-                'required',
-                Rule::in(['active', 'inactive']),
-            ],
-            'logo' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
-        ]);
+        $validated = $request->validate(
+            $this->validationRules($business),
+        );
 
         $oldLogo = $business->logo;
         $newLogo = null;
@@ -245,7 +216,10 @@ class BusinessController extends Controller
             if ($request->hasFile('logo')) {
                 $newLogo = $request
                     ->file('logo')
-                    ->store('businesses/logos', 'public');
+                    ->store(
+                        'businesses/logos',
+                        'public',
+                    );
 
                 $validated['logo'] = $newLogo;
             } else {
@@ -254,8 +228,13 @@ class BusinessController extends Controller
 
             $business->update($validated);
 
-            if ($newLogo !== null && $oldLogo !== null) {
-                Storage::disk('public')->delete($oldLogo);
+            if (
+                $newLogo !== null &&
+                $oldLogo !== null
+            ) {
+                Storage::disk('public')->delete(
+                    $oldLogo,
+                );
             }
 
             return $this->responseService->success(
@@ -266,7 +245,9 @@ class BusinessController extends Controller
             report($exception);
 
             if ($newLogo !== null) {
-                Storage::disk('public')->delete($newLogo);
+                Storage::disk('public')->delete(
+                    $newLogo,
+                );
             }
 
             return $this->responseService->fail(
@@ -275,8 +256,9 @@ class BusinessController extends Controller
         }
     }
 
-    public function destroy(Business $business): RedirectResponse
-    {
+    public function destroy(
+        Business $business,
+    ): RedirectResponse {
         try {
             $logo = $business->logo;
 
@@ -299,6 +281,76 @@ class BusinessController extends Controller
         }
     }
 
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function validationRules(
+        ?Business $business = null,
+    ): array {
+        return [
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'slug' => [
+                'required',
+                'string',
+                'max:255',
+                'alpha_dash',
+                Rule::unique(
+                    'businesses',
+                    'slug',
+                )->ignore($business?->id),
+            ],
+
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+            ],
+
+            'phone' => [
+                'nullable',
+                'string',
+                'max:30',
+            ],
+
+            'address' => [
+                'nullable',
+                'string',
+                'max:2000',
+            ],
+
+            'currency' => [
+                'required',
+                Rule::enum(BusinessCurrency::class),
+            ],
+
+            'status' => [
+                'required',
+                Rule::in([
+                    'active',
+                    'inactive',
+                ]),
+            ],
+
+            'logo' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<int, array{
+     *     label: string,
+     *     value: string
+     * }>
+     */
     private function statusOptions(): array
     {
         return [

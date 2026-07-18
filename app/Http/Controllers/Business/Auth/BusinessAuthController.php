@@ -131,7 +131,10 @@ class BusinessAuthController extends Controller
         app(PermissionRegistrar::class)
             ->setPermissionsTeamId(null);
 
-        $request->session()->invalidate();
+        // Rotate the session ID while preserving other guard data.
+        $request->session()->regenerate();
+
+        // Rotate only the CSRF token.
         $request->session()->regenerateToken();
     }
 }

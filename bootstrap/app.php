@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveBusinessSubscription;
+use App\Http\Middleware\EnsureBusinessAccess;
+use App\Http\Middleware\EnsureBusinessSubscriptionFeature;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetBusinessPermissionTeam;
 use Illuminate\Foundation\Application;
@@ -27,22 +30,22 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(
-            fn (Request $request): string =>
-                $request->is('admin/*')
-                    ? route('admin.login')
-                    : route('business.login'),
+            fn (Request $request): string => $request->is('admin/*')
+                ? route('admin.login')
+                : route('business.login'),
         );
 
         $middleware->redirectUsersTo(
-            fn (Request $request): string =>
-                $request->is('admin/*')
-                    ? route('admin.dashboard')
-                    : route('business.dashboard'),
+            fn (Request $request): string => $request->is('admin/*')
+                ? route('admin.dashboard')
+                : route('business.dashboard'),
         );
 
         $middleware->alias([
-            'business.permission.team' =>
-                SetBusinessPermissionTeam::class,
+            'business.access' => EnsureBusinessAccess::class,
+            'business.permission.team' => SetBusinessPermissionTeam::class,
+            'business.subscription.active' => EnsureActiveBusinessSubscription::class,
+            'business.subscription.feature' => EnsureBusinessSubscriptionFeature::class,
         ]);
 
         $middleware->web(append: [

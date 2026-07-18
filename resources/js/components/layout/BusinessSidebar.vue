@@ -57,22 +57,16 @@
             v-if="business && (isExpanded || isHovered || isMobileOpen)"
             class="mb-6 rounded-xl bg-gray-50 px-4 py-3 dark:bg-white/[0.03]"
         >
-            <p
-                class="truncate text-sm font-medium text-gray-800 dark:text-white/90"
-            >
+            <p class="truncate text-sm font-medium text-gray-800 dark:text-white/90">
                 {{ business.name }}
             </p>
 
-            <p
-                class="mt-1 text-xs capitalize text-gray-500 dark:text-gray-400"
-            >
+            <p class="mt-1 text-xs capitalize text-gray-500 dark:text-gray-400">
                 {{ user?.user_type ?? 'Business account' }}
             </p>
         </div>
 
-        <div
-            class="no-scrollbar flex flex-col overflow-y-auto duration-300 ease-linear"
-        >
+        <div class="no-scrollbar flex flex-col overflow-y-auto duration-300 ease-linear">
             <nav class="mb-6">
                 <div class="flex flex-col gap-4">
                     <div
@@ -87,9 +81,7 @@
                                     : 'justify-start',
                             ]"
                         >
-                            <template
-                                v-if="isExpanded || isHovered || isMobileOpen"
-                            >
+                            <template v-if="isExpanded || isHovered || isMobileOpen">
                                 {{ menuGroup.title }}
                             </template>
 
@@ -105,14 +97,9 @@
                                     :href="item.path"
                                     :class="[
                                         'menu-item group',
-                                        {
-                                            'menu-item-active': isActive(
-                                                item.path,
-                                            ),
-                                            'menu-item-inactive': !isActive(
-                                                item.path,
-                                            ),
-                                        },
+                                        isActive(item.path)
+                                            ? 'menu-item-active'
+                                            : 'menu-item-inactive',
                                         !isExpanded && !isHovered
                                             ? 'lg:justify-center'
                                             : 'lg:justify-start',
@@ -120,21 +107,17 @@
                                     @click="closeMobileSidebar"
                                 >
                                     <span
-                                        :class="[
+                                        :class="
                                             isActive(item.path)
                                                 ? 'menu-item-icon-active'
-                                                : 'menu-item-icon-inactive',
-                                        ]"
+                                                : 'menu-item-icon-inactive'
+                                        "
                                     >
                                         <component :is="item.icon" />
                                     </span>
 
                                     <span
-                                        v-if="
-                                            isExpanded ||
-                                            isHovered ||
-                                            isMobileOpen
-                                        "
+                                        v-if="isExpanded || isHovered || isMobileOpen"
                                         class="menu-item-text"
                                     >
                                         {{ item.name }}
@@ -150,27 +133,33 @@
 </template>
 
 <script setup lang="ts">
-import {
-    Link,
-    usePage,
-} from '@inertiajs/vue3'
-import {
-    computed,
-    type Component,
-} from 'vue'
-
-import {
-    HorizontalDots,
-    LayoutDashboardIcon,
-} from '@/icons'
+import { Link, usePage } from '@inertiajs/vue3'
+import { computed, type Component } from 'vue'
 
 import { useSidebar } from '@/composables/useSidebar'
+import {
+    BarChartIcon,
+    BoxCubeIcon,
+    BoxIcon,
+    DocsIcon,
+    FolderIcon,
+    HorizontalDots,
+    LayoutDashboardIcon,
+    PieChartIcon,
+    SettingsIcon,
+    SupportIcon,
+    TableIcon,
+    TaskIcon,
+    UserCircleIcon,
+    UserGroupIcon,
+} from '@/icons'
 
 interface MenuItem {
     name: string
     icon: Component
     path: string
     permission?: string
+    ownerOnly?: boolean
 }
 
 interface MenuGroup {
@@ -189,20 +178,18 @@ const {
 } = useSidebar()
 
 const user = computed(() => page.props.auth.user)
-
 const business = computed(() => page.props.auth.business)
+const isOwner = computed<boolean>(() => Boolean(page.props.auth.is_owner))
 
-const isOwner = computed(
-    () => page.props.auth.is_owner,
-)
-
-const permissions = computed(
-    () => page.props.auth.permissions ?? [],
+const permissions = computed<string[]>(() =>
+    Array.isArray(page.props.auth.permissions)
+        ? page.props.auth.permissions
+        : [],
 )
 
 const menuGroups: MenuGroup[] = [
     {
-        title: 'Business Console',
+        title: 'Overview',
         items: [
             {
                 name: 'Dashboard',
@@ -212,41 +199,138 @@ const menuGroups: MenuGroup[] = [
             },
         ],
     },
+    {
+        title: 'Operations',
+        items: [
+            {
+                name: 'Customers',
+                icon: UserCircleIcon,
+                path: '/business/customers',
+                permission: 'customers.view',
+            },
+            {
+                name: 'Devices',
+                icon: SettingsIcon,
+                path: '/business/devices',
+                permission: 'devices.view',
+            },
+            {
+                name: 'Services',
+                icon: TaskIcon,
+                path: '/business/services',
+                permission: 'services.view',
+            },
+            {
+                name: 'Repair Jobs',
+                icon: SupportIcon,
+                path: '/business/repair-jobs',
+                permission: 'repair_jobs.view',
+            },
+        ],
+    },
+    {
+        title: 'Inventory',
+        items: [
+            {
+                name: 'Inventory Items',
+                icon: BoxIcon,
+                path: '/business/inventory',
+                permission: 'inventory.view',
+            },
+            {
+                name: 'Suppliers',
+                icon: UserGroupIcon,
+                path: '/business/suppliers',
+                permission: 'suppliers.view',
+            },
+            {
+                name: 'Inventory Purchases',
+                icon: BoxCubeIcon,
+                path: '/business/inventory-purchases',
+                permission: 'purchases.view',
+            },
+        ],
+    },
+    {
+        title: 'Finance',
+        items: [
+            {
+                name: 'Invoices',
+                icon: DocsIcon,
+                path: '/business/invoices',
+                permission: 'invoices.view',
+            },
+            {
+                name: 'Expenses',
+                icon: PieChartIcon,
+                path: '/business/expenses',
+                permission: 'expenses.view',
+            },
+            {
+                name: 'Cash Register',
+                icon: TableIcon,
+                path: '/business/cash-register',
+                permission: 'cash_register.view',
+            },
+            {
+                name: 'Reports',
+                icon: BarChartIcon,
+                path: '/business/reports',
+                permission: 'reports.view',
+            },
+        ],
+    },
+    {
+        title: 'Administration',
+        items: [
+            {
+                name: 'Roles',
+                icon: FolderIcon,
+                path: '/business/roles',
+                permission: 'roles.view',
+            },
+            {
+                name: 'Staff',
+                icon: UserGroupIcon,
+                path: '/business/staff',
+                permission: 'staff.view',
+            },
+            {
+                name: 'Business Settings',
+                icon: SettingsIcon,
+                path: '/business/settings',
+                ownerOnly: true,
+            },
+        ],
+    },
 ]
 
-const can = (permission?: string): boolean => {
+const canAccessMenuItem = (item: MenuItem): boolean => {
+    if (item.ownerOnly && !isOwner.value) {
+        return false
+    }
+
     if (isOwner.value) {
         return true
     }
 
-    if (!permission) {
-        return true
-    }
-
-    return permissions.value.includes(permission)
+    return !item.permission || permissions.value.includes(item.permission)
 }
 
-const visibleMenuGroups = computed<MenuGroup[]>(() => {
-    return menuGroups
+const visibleMenuGroups = computed<MenuGroup[]>(() =>
+    menuGroups
         .map((group) => ({
             ...group,
-            items: group.items.filter(
-                (item) => can(item.permission),
-            ),
+            items: group.items.filter(canAccessMenuItem),
         }))
-        .filter((group) => group.items.length > 0)
-})
+        .filter((group) => group.items.length > 0),
+)
 
-const currentPath = computed(() => {
-    return page.url.split('?')[0]
-})
+const currentPath = computed<string>(() => page.url.split('?')[0])
 
-const isActive = (path: string): boolean => {
-    return (
-        currentPath.value === path ||
-        currentPath.value.startsWith(`${path}/`)
-    )
-}
+const isActive = (path: string): boolean =>
+    currentPath.value === path ||
+    currentPath.value.startsWith(`${path}/`)
 
 const handleMouseEnter = (): void => {
     if (!isExpanded.value) {

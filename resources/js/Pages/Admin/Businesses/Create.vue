@@ -5,6 +5,7 @@ import {
     useForm,
 } from '@inertiajs/vue3'
 import {
+    onBeforeUnmount,
     ref,
     watch,
 } from 'vue'
@@ -13,6 +14,7 @@ import AdminLayout from '@/Layouts/Admin/AdminLayout.vue'
 
 import type {
     BusinessFormData,
+    CurrencyOption,
     StatusOption,
 } from '@/types/business'
 
@@ -22,6 +24,7 @@ defineOptions({
 
 defineProps<{
     statusOptions: StatusOption[]
+    currencyOptions: CurrencyOption[]
 }>()
 
 const logoInput = ref<HTMLInputElement | null>(null)
@@ -34,11 +37,14 @@ const form = useForm<BusinessFormData>({
     email: '',
     phone: '',
     address: '',
+    currency: 'BDT',
     status: 'active',
     logo: null,
 })
 
-const generateSlug = (value: string): string => {
+const generateSlug = (
+    value: string,
+): string => {
     return value
         .toLowerCase()
         .trim()
@@ -60,7 +66,9 @@ const handleSlugInput = (): void => {
     form.slug = generateSlug(form.slug)
 }
 
-const handleLogoChange = (event: Event): void => {
+const handleLogoChange = (
+    event: Event,
+): void => {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0] ?? null
 
@@ -96,6 +104,12 @@ const submit = (): void => {
         preserveScroll: true,
     })
 }
+
+onBeforeUnmount(() => {
+    if (logoPreview.value !== null) {
+        URL.revokeObjectURL(logoPreview.value)
+    }
+})
 </script>
 
 <template>
@@ -236,6 +250,42 @@ const submit = (): void => {
                             class="mt-1.5 text-sm text-error-500"
                         >
                             {{ form.errors.phone }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label
+                            for="currency"
+                            class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                        >
+                            Currency
+                            <span class="text-error-500">*</span>
+                        </label>
+
+                        <select
+                            id="currency"
+                            v-model="form.currency"
+                            class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:bg-gray-900 dark:text-white"
+                            :class="
+                                form.errors.currency
+                                    ? 'border-error-500'
+                                    : 'border-gray-300 dark:border-gray-700'
+                            "
+                        >
+                            <option
+                                v-for="option in currencyOptions"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+
+                        <p
+                            v-if="form.errors.currency"
+                            class="mt-1.5 text-sm text-error-500"
+                        >
+                            {{ form.errors.currency }}
                         </p>
                     </div>
 

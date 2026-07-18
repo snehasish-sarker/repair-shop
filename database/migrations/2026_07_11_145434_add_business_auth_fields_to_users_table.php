@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table): void {
             $table
                 ->foreignId('business_id')
+                ->nullable()
                 ->after('id')
                 ->constrained('businesses')
                 ->cascadeOnDelete();

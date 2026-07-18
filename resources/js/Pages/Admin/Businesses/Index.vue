@@ -36,7 +36,9 @@ const filters = reactive({
 
 const deletingId = ref<number | null>(null)
 
-let filterTimeout: ReturnType<typeof setTimeout> | null = null
+let filterTimeout:
+    | ReturnType<typeof setTimeout>
+    | null = null
 
 const loadBusinesses = (): void => {
     router.get(
@@ -80,7 +82,9 @@ const clearFilters = (): void => {
     filters.per_page = 10
 }
 
-const deleteBusiness = (business: Business): void => {
+const deleteBusiness = (
+    business: Business,
+): void => {
     const confirmed = window.confirm(
         `Are you sure you want to delete "${business.name}"?`,
     )
@@ -205,21 +209,10 @@ onBeforeUnmount(() => {
                             v-model.number="filters.per_page"
                             class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                         >
-                            <option :value="10">
-                                10
-                            </option>
-
-                            <option :value="25">
-                                25
-                            </option>
-
-                            <option :value="50">
-                                50
-                            </option>
-
-                            <option :value="100">
-                                100
-                            </option>
+                            <option :value="10">10</option>
+                            <option :value="25">25</option>
+                            <option :value="50">50</option>
+                            <option :value="100">100</option>
                         </select>
 
                         <button
@@ -249,6 +242,12 @@ onBeforeUnmount(() => {
                                 class="px-5 py-3 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400"
                             >
                                 Contact
+                            </th>
+
+                            <th
+                                class="px-5 py-3 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400"
+                            >
+                                Currency
                             </th>
 
                             <th
@@ -307,6 +306,14 @@ onBeforeUnmount(() => {
 
                             <td class="px-5 py-4">
                                 <span
+                                    class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                                >
+                                    {{ business.currency }}
+                                </span>
+                            </td>
+
+                            <td class="px-5 py-4">
+                                <span
                                     :class="[
                                         'inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize',
                                         business.status === 'active'
@@ -338,8 +345,12 @@ onBeforeUnmount(() => {
                                     <button
                                         type="button"
                                         class="text-sm font-medium text-error-500 hover:text-error-600 disabled:cursor-not-allowed disabled:opacity-50"
-                                        :disabled="deletingId === business.id"
-                                        @click="deleteBusiness(business)"
+                                        :disabled="
+                                            deletingId === business.id
+                                        "
+                                        @click="
+                                            deleteBusiness(business)
+                                        "
                                     >
                                         {{
                                             deletingId === business.id
@@ -353,7 +364,7 @@ onBeforeUnmount(() => {
 
                         <tr v-if="businesses.data.length === 0">
                             <td
-                                colspan="5"
+                                colspan="6"
                                 class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400"
                             >
                                 No businesses found.

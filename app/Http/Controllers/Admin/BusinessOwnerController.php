@@ -9,7 +9,6 @@ use App\Services\ResponseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Inertia\Response;
 use RuntimeException;
@@ -18,7 +17,7 @@ use Throwable;
 class BusinessOwnerController extends Controller
 {
     public function __construct(
-        private readonly ResponseService $responseService
+        private readonly ResponseService $responseService,
     ) {
     }
 
@@ -51,7 +50,7 @@ class BusinessOwnerController extends Controller
         ]);
 
         $search = trim(
-            (string) ($validated['search'] ?? '')
+            (string) ($validated['search'] ?? ''),
         );
 
         $status = $validated['status'] ?? '';
@@ -61,12 +60,12 @@ class BusinessOwnerController extends Controller
         );
 
         $businessOwners = User::query()
-            ->with(
-                'ownedBusiness:id,owner_id,name,status'
-            )
-            ->whereHas('ownedBusiness')
+            ->where('user_type', 'owner')
+            ->with([
+                'ownedBusiness:id,owner_id,name,status',
+            ])
             ->when(
-                $search,
+                $search !== '',
                 function ($query) use ($search): void {
                     $query->where(
                         function ($query) use ($search): void {
@@ -74,123 +73,110 @@ class BusinessOwnerController extends Controller
                                 ->where(
                                     'name',
                                     'like',
-                                    "%{$search}%"
+                                    "%{$search}%",
                                 )
                                 ->orWhere(
                                     'email',
                                     'like',
-                                    "%{$search}%"
+                                    "%{$search}%",
                                 )
                                 ->orWhere(
                                     'phone',
                                     'like',
-                                    "%{$search}%"
+                                    "%{$search}%",
                                 )
                                 ->orWhereHas(
                                     'ownedBusiness',
-                                    function ($query) use ($search): void {
-                                        $query->where(
+                                    fn ($businessQuery) =>
+                                        $businessQuery->where(
                                             'name',
                                             'like',
-                                            "%{$search}%"
-                                        );
-                                    }
+                                            "%{$search}%",
+                                        ),
                                 );
-                        }
+                        },
                     );
-                }
+                },
             )
             ->when(
-                $status,
+                $status !== '',
                 fn ($query) => $query->where(
                     'status',
-                    $status
-                )
+                    $status,
+                ),
             )
-            ->latest()
+            ->latest('id')
             ->paginate($perPage)
             ->withQueryString();
 
         return $this->responseService->render(
             'Admin/BusinessOwners/Index',
             [
-                'businessOwners' => $this
-                    ->responseService
-                    ->pagination(
+                'businessOwners' =>
+                    $this->responseService->pagination(
                         $businessOwners,
                         fn (User $businessOwner): array => [
                             'id' => $businessOwner->id,
+                            'business_id' =>
+                                $businessOwner->business_id,
                             'name' => $businessOwner->name,
                             'email' => $businessOwner->email,
                             'phone' => $businessOwner->phone,
                             'status' => $businessOwner->status,
                             'created_at' => $businessOwner
                                 ->created_at
-                                ?->format(
-                                    'd M Y, h:i A'
-                                ),
-                            'business' => $businessOwner
-                                ->ownedBusiness
-                                ? [
-                                    'id' => $businessOwner
-                                        ->ownedBusiness
-                                        ->id,
-                                    'name' => $businessOwner
-                                        ->ownedBusiness
-                                        ->name,
-                                    'status' => $businessOwner
-                                        ->ownedBusiness
-                                        ->status,
-                                ]
-                                : null,
-                        ]
+                                ?->format('d M Y, h:i A'),
+                            'business' =>
+                                $businessOwner->ownedBusiness
+                                    ? [
+                                        'id' =>
+                                            $businessOwner
+                                                ->ownedBusiness
+                                                ->id,
+                                        'name' =>
+                                            $businessOwner
+                                                ->ownedBusiness
+                                                ->name,
+                                        'status' =>
+                                            $businessOwner
+                                                ->ownedBusiness
+                                                ->status,
+                                    ]
+                                    : null,
+                        ],
                     ),
+
                 'filters' => [
                     'search' => $search,
                     'status' => $status,
                     'per_page' => $perPage,
                 ],
-            ]
+            ],
         );
     }
 
     public function create(): Response
     {
-        $businesses = Business::query()
-            ->whereNull('owner_id')
-            ->orderBy('name')
-            ->get([
-                'id',
-                'name',
-                'status',
-            ])
-            ->map(fn (Business $business): array => [
-                'id' => $business->id,
-                'name' => $business->name,
-                'status' => $business->status,
-            ])
-            ->values();
-
         return $this->responseService->render(
             'Admin/BusinessOwners/Create',
             [
-                'businesses' => $businesses,
-                'statuses' => [
-                    'active',
-                    'inactive',
-                    'suspended',
-                ],
-            ]
+                'businesses' => $this->availableBusinesses(),
+                'statuses' => $this->statuses(),
+            ],
         );
     }
 
-    public function store(Request $request): RedirectResponse
-    {
+    public function store(
+        Request $request,
+    ): RedirectResponse {
         $validated = $request->validate([
             'business_id' => [
                 'required',
                 'integer',
-                Rule::exists('businesses', 'id')->whereNull('owner_id'),
+                Rule::exists(
+                    'businesses',
+                    'id',
+                )->whereNull('owner_id'),
             ],
             'name' => [
                 'required',
@@ -201,7 +187,7 @@ class BusinessOwnerController extends Controller
                 'required',
                 'email',
                 'max:255',
-                'unique:users,email',
+                Rule::unique('users', 'email'),
             ],
             'phone' => [
                 'nullable',
@@ -225,108 +211,114 @@ class BusinessOwnerController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($validated): void {
-                $businessOwner = User::query()->create([
-                    'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'phone' => $validated['phone'] ?? null,
-                    'password' => Hash::make($validated['password']),
-                    'status' => $validated['status'],
-                ]);
+            DB::transaction(
+                function () use ($validated): void {
+                    $business = Business::query()
+                        ->whereKey($validated['business_id'])
+                        ->lockForUpdate()
+                        ->first();
 
-                $updated = Business::query()
-                    ->whereKey($validated['business_id'])
-                    ->whereNull('owner_id')
-                    ->update([
-                        'owner_id' => $businessOwner->id,
+                    if (
+                        $business === null ||
+                        $business->owner_id !== null
+                    ) {
+                        throw new RuntimeException(
+                            'The selected business already has an owner.',
+                        );
+                    }
+
+                    $businessOwner = User::query()->create([
+                        'business_id' => $business->id,
+                        'user_type' => 'owner',
+                        'name' => $validated['name'],
+                        'email' => $validated['email'],
+                        'phone' =>
+                            $validated['phone'] ?? null,
+                        'password' => $validated['password'],
+                        'status' => $validated['status'],
                     ]);
 
-                if ($updated !== 1) {
-                    throw new RuntimeException(
-                        'The selected business already has an owner.'
-                    );
-                }
-            });
+                    $business->update([
+                        'owner_id' => $businessOwner->id,
+                    ]);
+                },
+            );
 
             return $this->responseService->success(
                 'Business owner created successfully.',
-                'admin.business-owners.index'
+                'admin.business-owners.index',
             );
+        } catch (RuntimeException $exception) {
+            return $this->responseService->validationFail([
+                'business_id' => $exception->getMessage(),
+            ]);
         } catch (Throwable $exception) {
             report($exception);
 
             return $this->responseService->fail(
-                'Unable to create the business owner.'
+                'Unable to create the business owner.',
             );
         }
     }
 
-    public function edit(int $businessOwner): Response
-    {
+    public function edit(
+        int $businessOwner,
+    ): Response {
         $businessOwner = User::query()
-            ->with('ownedBusiness:id,owner_id,name,status')
-            ->whereHas('ownedBusiness')
+            ->where('user_type', 'owner')
+            ->with([
+                'ownedBusiness:id,owner_id,name,status',
+            ])
             ->findOrFail($businessOwner);
-
-        $businesses = Business::query()
-            ->where(function ($query) use ($businessOwner) {
-                $query
-                    ->whereNull('owner_id')
-                    ->orWhere('owner_id', $businessOwner->id);
-            })
-            ->orderBy('name')
-            ->get([
-                'id',
-                'owner_id',
-                'name',
-                'status',
-            ])
-            ->map(fn (Business $business): array => [
-                'id' => $business->id,
-                'name' => $business->name,
-                'status' => $business->status,
-            ])
-            ->values();
 
         return $this->responseService->render(
             'Admin/BusinessOwners/Edit',
             [
                 'businessOwner' => [
                     'id' => $businessOwner->id,
-                    'business_id' => $businessOwner->ownedBusiness?->id,
+                    'business_id' =>
+                        $businessOwner->business_id,
                     'name' => $businessOwner->name,
                     'email' => $businessOwner->email,
                     'phone' => $businessOwner->phone,
                     'status' => $businessOwner->status,
                 ],
-                'businesses' => $businesses,
-                'statuses' => [
-                    'active',
-                    'inactive',
-                    'suspended',
-                ],
-            ]
+
+                'businesses' => $this->availableBusinesses(
+                    $businessOwner->id,
+                ),
+
+                'statuses' => $this->statuses(),
+            ],
         );
     }
 
     public function update(
         Request $request,
-        int $businessOwner
+        int $businessOwner,
     ): RedirectResponse {
         $businessOwner = User::query()
-            ->whereHas('ownedBusiness')
+            ->where('user_type', 'owner')
             ->findOrFail($businessOwner);
 
         $validated = $request->validate([
             'business_id' => [
                 'required',
                 'integer',
-                Rule::exists('businesses', 'id')->where(
-                    function ($query) use ($businessOwner) {
+                Rule::exists(
+                    'businesses',
+                    'id',
+                )->where(
+                    function ($query) use (
+                        $businessOwner,
+                    ): void {
                         $query
                             ->whereNull('owner_id')
-                            ->orWhere('owner_id', $businessOwner->id);
-                    }
+                            ->orWhere(
+                                'owner_id',
+                                $businessOwner->id,
+                            );
+                    },
                 ),
             ],
             'name' => [
@@ -338,7 +330,10 @@ class BusinessOwnerController extends Controller
                 'required',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($businessOwner->id),
+                Rule::unique(
+                    'users',
+                    'email',
+                )->ignore($businessOwner->id),
             ],
             'phone' => [
                 'nullable',
@@ -362,90 +357,166 @@ class BusinessOwnerController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use (
-                $validated,
-                $businessOwner
-            ): void {
-                $ownerData = [
-                    'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'phone' => $validated['phone'] ?? null,
-                    'status' => $validated['status'],
-                ];
+            DB::transaction(
+                function () use (
+                    $validated,
+                    $businessOwner,
+                ): void {
+                    $selectedBusiness = Business::query()
+                        ->whereKey($validated['business_id'])
+                        ->lockForUpdate()
+                        ->first();
 
-                if (! empty($validated['password'])) {
-                    $ownerData['password'] = Hash::make(
-                        $validated['password']
-                    );
-                }
+                    if (
+                        $selectedBusiness === null ||
+                        (
+                            $selectedBusiness->owner_id !== null &&
+                            $selectedBusiness->owner_id !==
+                                $businessOwner->id
+                        )
+                    ) {
+                        throw new RuntimeException(
+                            'The selected business already has an owner.',
+                        );
+                    }
 
-                $businessOwner->update($ownerData);
+                    $ownerData = [
+                        'business_id' => $selectedBusiness->id,
+                        'user_type' => 'owner',
+                        'name' => $validated['name'],
+                        'email' => $validated['email'],
+                        'phone' =>
+                            $validated['phone'] ?? null,
+                        'status' => $validated['status'],
+                    ];
 
-                Business::query()
-                    ->where('owner_id', $businessOwner->id)
-                    ->whereKeyNot($validated['business_id'])
-                    ->update([
-                        'owner_id' => null,
-                    ]);
+                    if (
+                        isset($validated['password']) &&
+                        $validated['password'] !== ''
+                    ) {
+                        $ownerData['password'] =
+                            $validated['password'];
+                    }
 
-                $updated = Business::query()
-                    ->whereKey($validated['business_id'])
-                    ->where(function ($query) use ($businessOwner) {
-                        $query
-                            ->whereNull('owner_id')
-                            ->orWhere('owner_id', $businessOwner->id);
-                    })
-                    ->update([
+                    $businessOwner->update($ownerData);
+
+                    Business::query()
+                        ->where(
+                            'owner_id',
+                            $businessOwner->id,
+                        )
+                        ->whereKeyNot(
+                            $selectedBusiness->id,
+                        )
+                        ->update([
+                            'owner_id' => null,
+                        ]);
+
+                    $selectedBusiness->update([
                         'owner_id' => $businessOwner->id,
                     ]);
-
-                if ($updated !== 1) {
-                    throw new RuntimeException(
-                        'The selected business already has an owner.'
-                    );
-                }
-            });
+                },
+            );
 
             return $this->responseService->success(
                 'Business owner updated successfully.',
-                'admin.business-owners.index'
+                'admin.business-owners.index',
             );
+        } catch (RuntimeException $exception) {
+            return $this->responseService->validationFail([
+                'business_id' => $exception->getMessage(),
+            ]);
         } catch (Throwable $exception) {
             report($exception);
 
             return $this->responseService->fail(
-                'Unable to update the business owner.'
+                'Unable to update the business owner.',
             );
         }
     }
 
-    public function destroy(int $businessOwner): RedirectResponse
-    {
+    public function destroy(
+        int $businessOwner,
+    ): RedirectResponse {
         $businessOwner = User::query()
-            ->whereHas('ownedBusiness')
+            ->where('user_type', 'owner')
             ->findOrFail($businessOwner);
 
         try {
-            DB::transaction(function () use ($businessOwner): void {
-                Business::query()
-                    ->where('owner_id', $businessOwner->id)
-                    ->update([
-                        'owner_id' => null,
-                    ]);
+            DB::transaction(
+                function () use ($businessOwner): void {
+                    Business::query()
+                        ->where(
+                            'owner_id',
+                            $businessOwner->id,
+                        )
+                        ->update([
+                            'owner_id' => null,
+                        ]);
 
-                $businessOwner->delete();
-            });
+                    $businessOwner->delete();
+                },
+            );
 
             return $this->responseService->success(
                 'Business owner deleted successfully.',
-                'admin.business-owners.index'
+                'admin.business-owners.index',
             );
         } catch (Throwable $exception) {
             report($exception);
 
             return $this->responseService->fail(
-                'Unable to delete the business owner.'
+                'Unable to delete the business owner.',
             );
         }
+    }
+
+    private function availableBusinesses(
+        ?int $ownerId = null,
+    ): array {
+        return Business::query()
+            ->when(
+                $ownerId === null,
+                fn ($query) => $query->whereNull(
+                    'owner_id',
+                ),
+                fn ($query) => $query->where(
+                    function ($query) use ($ownerId): void {
+                        $query
+                            ->whereNull('owner_id')
+                            ->orWhere(
+                                'owner_id',
+                                $ownerId,
+                            );
+                    },
+                ),
+            )
+            ->orderBy('name')
+            ->get([
+                'id',
+                'name',
+                'status',
+            ])
+            ->map(
+                fn (Business $business): array => [
+                    'id' => $business->id,
+                    'name' => $business->name,
+                    'status' => $business->status,
+                ],
+            )
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function statuses(): array
+    {
+        return [
+            'active',
+            'inactive',
+            'suspended',
+        ];
     }
 }

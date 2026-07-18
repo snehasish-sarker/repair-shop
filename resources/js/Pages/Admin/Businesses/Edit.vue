@@ -4,13 +4,17 @@ import {
     Link,
     useForm,
 } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import {
+    onBeforeUnmount,
+    ref,
+} from 'vue'
 
 import AdminLayout from '@/Layouts/Admin/AdminLayout.vue'
 
 import type {
     BusinessDetails,
     BusinessFormData,
+    CurrencyOption,
     StatusOption,
 } from '@/types/business'
 
@@ -21,25 +25,31 @@ defineOptions({
 const props = defineProps<{
     business: BusinessDetails
     statusOptions: StatusOption[]
+    currencyOptions: CurrencyOption[]
 }>()
 
 const logoInput = ref<HTMLInputElement | null>(null)
 const newLogoPreview = ref<string | null>(null)
 
-const form = useForm<BusinessFormData & {
-    _method: 'put'
-}>({
+const form = useForm<
+    BusinessFormData & {
+        _method: 'put'
+    }
+>({
     _method: 'put',
     name: props.business.name,
     slug: props.business.slug,
     email: props.business.email ?? '',
     phone: props.business.phone ?? '',
     address: props.business.address ?? '',
+    currency: props.business.currency,
     status: props.business.status,
     logo: null,
 })
 
-const generateSlug = (value: string): string => {
+const generateSlug = (
+    value: string,
+): string => {
     return value
         .toLowerCase()
         .trim()
@@ -51,7 +61,9 @@ const handleSlugInput = (): void => {
     form.slug = generateSlug(form.slug)
 }
 
-const handleLogoChange = (event: Event): void => {
+const handleLogoChange = (
+    event: Event,
+): void => {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0] ?? null
 
@@ -90,6 +102,12 @@ const submit = (): void => {
         },
     )
 }
+
+onBeforeUnmount(() => {
+    if (newLogoPreview.value !== null) {
+        URL.revokeObjectURL(newLogoPreview.value)
+    }
+})
 </script>
 
 <template>
@@ -235,6 +253,49 @@ const submit = (): void => {
 
                     <div>
                         <label
+                            for="currency"
+                            class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                        >
+                            Currency
+                            <span class="text-error-500">*</span>
+                        </label>
+
+                        <select
+                            id="currency"
+                            v-model="form.currency"
+                            class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:bg-gray-900 dark:text-white"
+                            :class="
+                                form.errors.currency
+                                    ? 'border-error-500'
+                                    : 'border-gray-300 dark:border-gray-700'
+                            "
+                        >
+                            <option
+                                v-for="option in currencyOptions"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+
+                        <p
+                            v-if="form.errors.currency"
+                            class="mt-1.5 text-sm text-error-500"
+                        >
+                            {{ form.errors.currency }}
+                        </p>
+
+                        <p
+                            class="mt-1.5 text-xs text-gray-500 dark:text-gray-400"
+                        >
+                            Changing this only changes the displayed
+                            currency code. It does not convert amounts.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label
                             for="status"
                             class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300"
                         >
@@ -316,7 +377,11 @@ const submit = (): void => {
 
                         <div class="flex items-center gap-4">
                             <img
-                                :src="newLogoPreview ?? business.logo_url ?? ''"
+                                :src="
+                                    newLogoPreview ??
+                                    business.logo_url ??
+                                    ''
+                                "
                                 :alt="business.name"
                                 class="h-20 w-20 rounded-xl border border-gray-200 object-cover dark:border-gray-700"
                             >
