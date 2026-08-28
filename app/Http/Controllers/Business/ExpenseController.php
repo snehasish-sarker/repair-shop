@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Business;
 
 use App\Http\Controllers\Controller;
+use App\Models\CashRegisterSession;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\CashRegisterService;
 use App\Services\ExpenseService;
 use App\Services\ResponseService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Response;
@@ -23,6 +26,7 @@ class ExpenseController extends Controller
     public function __construct(
         private readonly ResponseService $responseService,
         private readonly ExpenseService $expenseService,
+        private readonly CashRegisterService $cashRegisterService,
     ) {
     }
 
@@ -275,13 +279,29 @@ class ExpenseController extends Controller
             $this->validationMessages(),
         );
 
+        $this->ensureOpenSessionForCashPayment(
+            $user,
+            $validated['payment_method'],
+        );
+
         try {
-            $expense = $this->expenseService->createExpense(
-                businessId: (int) $user->business_id,
-                createdBy: $user->id,
-                data: $validated,
-                receipt: $request->file('receipt'),
-            );
+            $expense = DB::transaction(function () use ($validated, $user, $request): Expense {
+                $expense = $this->expenseService->createExpense(
+                    businessId: (int) $user->business_id,
+                    createdBy: $user->id,
+                    data: $validated,
+                    receipt: $request->file('receipt'),
+                );
+
+                if ($expense->payment_method === Expense::PAYMENT_METHOD_CASH) {
+                    $this->cashRegisterService->recordExpensePayment(
+                        $expense,
+                        $user,
+                    );
+                }
+
+                return $expense;
+            }, 3);
 
             return $this->responseService->success(
                 'Expense recorded successfully.',
@@ -386,15 +406,22 @@ class ExpenseController extends Controller
         );
 
         try {
-            $this->expenseService->updateExpense(
-                businessId: (int) $user->business_id,
-                expenseId: $expenseRecord->id,
-                data: $validated,
-                receipt: $request->file('receipt'),
-                removeReceipt: (bool) (
-                    $validated['remove_receipt'] ?? false
-                ),
-            );
+            DB::transaction(function () use ($validated, $user, $expenseRecord, $request): void {
+                $expense = $this->expenseService->updateExpense(
+                    businessId: (int) $user->business_id,
+                    expenseId: $expenseRecord->id,
+                    data: $validated,
+                    receipt: $request->file('receipt'),
+                    removeReceipt: (bool) (
+                        $validated['remove_receipt'] ?? false
+                    ),
+                );
+
+                $this->cashRegisterService->syncExpensePayment(
+                    $expense,
+                    $user,
+                );
+            }, 3);
 
             return $this->responseService->success(
                 'Expense updated successfully.',
@@ -442,6 +469,29 @@ class ExpenseController extends Controller
             $user->can($permission),
             403,
         );
+    }
+
+    private function ensureOpenSessionForCashPayment(
+        User $user,
+        string $paymentMethod,
+    ): void {
+        if ($paymentMethod !== Expense::PAYMENT_METHOD_CASH) {
+            return;
+        }
+
+        $hasOpenSession = CashRegisterSession::query()
+            ->forBusiness(
+                (int) $user->business_id,
+            )
+            ->open()
+            ->exists();
+
+        if (!$hasOpenSession) {
+            throw ValidationException::withMessages([
+                'payment_method' =>
+                    'Open a cash register session before recording a cash expense.',
+            ]);
+        }
     }
 
     private function tenantExpense(

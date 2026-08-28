@@ -31,7 +31,7 @@ class RepairJobPartController extends Controller
 
         $this->ensureCan(
             $user,
-            'repairs.update',
+            'repair_jobs.update',
         );
 
         $repairJobRecord = $this->tenantRepairJob(
@@ -81,7 +81,7 @@ class RepairJobPartController extends Controller
 
         $this->ensureCan(
             $user,
-            'repairs.update',
+            'repair_jobs.update',
         );
 
         $repairJobRecord = $this->tenantRepairJob(
@@ -138,7 +138,7 @@ class RepairJobPartController extends Controller
 
         $this->ensureCan(
             $user,
-            'repairs.update',
+            'repair_jobs.update',
         );
 
         $repairJobRecord = $this->tenantRepairJob(
@@ -269,9 +269,9 @@ class RepairJobPartController extends Controller
             'quantity' => [
                 'required',
                 'numeric',
-                'decimal:0,3',
+                'decimal:0,2',
                 'gt:0',
-                'max:999999999.999',
+                'max:999999999.99',
             ],
 
             'selling_price' => [
@@ -307,9 +307,9 @@ class RepairJobPartController extends Controller
             'quantity' => [
                 'required',
                 'numeric',
-                'decimal:0,3',
+                'decimal:0,2',
                 'gt:0',
-                'max:999999999.999',
+                'max:999999999.99',
             ],
 
             'selling_price' => [
@@ -355,7 +355,7 @@ class RepairJobPartController extends Controller
                 'The part quantity must be greater than zero.',
 
             'quantity.decimal' =>
-                'The quantity may contain up to three decimal places.',
+                'The quantity may contain up to two decimal places.',
 
             'selling_price.required' =>
                 'Please enter the selling price.',

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Business;
 use App\Http\Controllers\Controller;
 use App\Models\Expense;
 use App\Models\User;
+use App\Services\CashRegisterService;
 use App\Services\ExpenseService;
 use App\Services\ResponseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
 use Throwable;
@@ -18,6 +20,7 @@ class ExpenseVoidingController extends Controller
     public function __construct(
         private readonly ResponseService $responseService,
         private readonly ExpenseService $expenseService,
+        private readonly CashRegisterService $cashRegisterService,
     ) {
     }
 
@@ -66,19 +69,29 @@ class ExpenseVoidingController extends Controller
         );
 
         try {
-            $this->expenseService->voidExpense(
-                businessId:
-                    (int) $user->business_id,
+            DB::transaction(function () use ($user, $expenseRecord, $validated): void {
+                $expense = $this->expenseService->voidExpense(
+                    businessId:
+                        (int) $user->business_id,
 
-                expenseId:
-                    $expenseRecord->id,
+                    expenseId:
+                        $expenseRecord->id,
 
-                voidedBy:
-                    $user->id,
+                    voidedBy:
+                        $user->id,
 
-                reason:
-                    $validated['void_reason'],
-            );
+                    reason:
+                        $validated['void_reason'],
+                );
+
+                if ($expense->payment_method === Expense::PAYMENT_METHOD_CASH) {
+                    $this->cashRegisterService->reverseExpensePayment(
+                        $expense,
+                        $user,
+                        $validated['void_reason'],
+                    );
+                }
+            }, 3);
 
             return $this->responseService->success(
                 'Expense voided successfully.',

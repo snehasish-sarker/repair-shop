@@ -115,17 +115,23 @@ return new class extends Migration
                 'expense_id',
             ]);
 
-            $table->index([
-                'business_id',
-                'cash_register_session_id',
-                'status',
-            ]);
+            $table->index(
+                [
+                    'business_id',
+                    'cash_register_session_id',
+                    'status',
+                ],
+                'cash_register_transactions_business_session_status_index',
+            );
 
-            $table->index([
-                'business_id',
-                'direction',
-                'occurred_at',
-            ]);
+            $table->index(
+                [
+                    'business_id',
+                    'direction',
+                    'occurred_at',
+                ],
+                'cash_register_transactions_business_direction_occurred_index',
+            );
 
             $table->index([
                 'business_id',

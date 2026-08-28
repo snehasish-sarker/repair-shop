@@ -584,7 +584,7 @@ class RepairJobController extends Controller
                 )->where(
                     fn ($query) => $query->where('business_id', $user->business_id)
                         ->where('user_type', 'staff')
-                        ->where('status', true),
+                        ->where('status', 'active'),
                 ),
             ],
             'status' => [
@@ -814,7 +814,7 @@ class RepairJobController extends Controller
                 function ($query) use (
                     $repairJob,
                 ): void {
-                    $query->where('status', true);
+                    $query->where('status', 'active');
 
                     if (
                         $repairJob?->assigned_to

@@ -29,7 +29,7 @@ class InvoicePaymentController extends Controller
     {
         $user = $this->businessUser($request);
 
-        $this->ensureCan($user, 'invoices.update');
+        $this->ensureCan($user, 'payments.create');
         $this->normalizePaymentInput($request);
 
         $validated = $request->validate([
@@ -100,7 +100,7 @@ class InvoicePaymentController extends Controller
     ): RedirectResponse {
         $user = $this->businessUser($request);
 
-        $this->ensureCan($user, 'invoices.update');
+        $this->ensureCan($user, 'payments.refund');
         $this->normalizeVoidInput($request);
 
         $validated = $request->validate([

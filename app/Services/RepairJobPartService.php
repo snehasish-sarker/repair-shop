@@ -151,6 +151,15 @@ class RepairJobPartService
 
             $quantityDifference = $newQuantity - $currentQuantity;
 
+            if (
+                $quantityDifference !== 0 &&
+                $repairJobPart->invoiceItems()->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'This part has already been added to an invoice, so its quantity can no longer be changed. Remove it from the invoice first.',
+                ]);
+            }
+
             if ($quantityDifference !== 0) {
                 if ($repairJobPart->inventory_item_id === null) {
                     throw ValidationException::withMessages([
@@ -267,6 +276,12 @@ class RepairJobPartService
                 ->whereKey($repairJobPartId)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($repairJobPart->invoiceItems()->exists()) {
+                throw ValidationException::withMessages([
+                    'part' => 'This part has already been added to an invoice and cannot be removed. Remove it from the invoice first.',
+                ]);
+            }
 
             if ($repairJobPart->inventory_item_id === null) {
                 throw ValidationException::withMessages([

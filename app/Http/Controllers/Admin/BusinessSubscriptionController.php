@@ -320,12 +320,26 @@ class BusinessSubscriptionController extends Controller
             'business_id' => [
                 'required',
                 'integer',
-                Rule::exists('businesses', 'id'),
+                Rule::exists('businesses', 'id')->where(
+                    fn ($query) => $query
+                        ->where('status', 'active')
+                        ->orWhere(
+                            'id',
+                            $businessSubscription->business_id,
+                        ),
+                ),
             ],
             'subscription_plan_id' => [
                 'required',
                 'integer',
-                Rule::exists('subscription_plans', 'id'),
+                Rule::exists('subscription_plans', 'id')->where(
+                    fn ($query) => $query
+                        ->where('status', 'active')
+                        ->orWhere(
+                            'id',
+                            $businessSubscription->subscription_plan_id,
+                        ),
+                ),
             ],
             'starts_at' => [
                 'nullable',
@@ -442,6 +456,16 @@ class BusinessSubscriptionController extends Controller
         return BusinessSubscription::query()
             ->where('business_id', $businessId)
             ->where('status', 'active')
+            ->where(
+                fn ($query) => $query
+                    ->whereNull('starts_at')
+                    ->orWhere('starts_at', '<=', now()),
+            )
+            ->where(
+                fn ($query) => $query
+                    ->whereNull('ends_at')
+                    ->orWhere('ends_at', '>=', now()),
+            )
             ->when(
                 $ignoredSubscriptionId !== null,
                 fn ($query) => $query->where(

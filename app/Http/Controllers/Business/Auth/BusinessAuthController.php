@@ -83,29 +83,6 @@ class BusinessAuthController extends Controller
             ]);
         }
 
-        $hasActiveSubscription = $user->business
-            ->subscriptions()
-            ->where('status', 'active')
-            ->where(function ($query): void {
-                $query
-                    ->whereNull('starts_at')
-                    ->orWhere('starts_at', '<=', now());
-            })
-            ->where(function ($query): void {
-                $query
-                    ->whereNull('ends_at')
-                    ->orWhere('ends_at', '>=', now());
-            })
-            ->exists();
-
-        if (! $hasActiveSubscription) {
-            $this->logout($request);
-
-            throw ValidationException::withMessages([
-                'email' => 'Your business does not have an active subscription.',
-            ]);
-        }
-
         app(PermissionRegistrar::class)
             ->setPermissionsTeamId($user->business_id);
 

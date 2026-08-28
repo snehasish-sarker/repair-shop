@@ -476,7 +476,7 @@ const submit = (): void => {
                             v-model="form.quantity"
                             type="number"
                             min="0"
-                            step="0.01"
+                            step="0.001"
                             class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:text-white"
                             :class="
                                 form.errors.quantity
@@ -509,7 +509,7 @@ const submit = (): void => {
                             v-model="form.reorder_level"
                             type="number"
                             min="0"
-                            step="0.01"
+                            step="0.001"
                             class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:text-white"
                             :class="
                                 form.errors.reorder_level

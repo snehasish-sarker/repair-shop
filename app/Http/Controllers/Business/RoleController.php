@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Response;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -144,6 +145,11 @@ class RoleController extends Controller
             $this->validationMessages(),
         );
 
+        $this->ensureAssignablePermissions(
+            $user,
+            $validated['permissions'] ?? [],
+        );
+
         try {
             DB::transaction(
                 function () use (
@@ -254,6 +260,11 @@ class RoleController extends Controller
                 $role,
             ),
             $this->validationMessages(),
+        );
+
+        $this->ensureAssignablePermissions(
+            $user,
+            $validated['permissions'] ?? [],
         );
 
         try {
@@ -446,6 +457,38 @@ class RoleController extends Controller
             'name.regex' =>
                 'The role name may contain letters, numbers, spaces, hyphens, and underscores.',
         ];
+    }
+
+    /**
+     * @param array<int, int> $permissionIds
+     */
+    private function ensureAssignablePermissions(
+        User $user,
+        array $permissionIds,
+    ): void {
+        if (
+            $permissionIds === [] ||
+            $user->isOwner()
+        ) {
+            return;
+        }
+
+        $ownedPermissionIds = $user
+            ->getAllPermissions()
+            ->pluck('id')
+            ->all();
+
+        $disallowedPermissionIds = array_diff(
+            $permissionIds,
+            $ownedPermissionIds,
+        );
+
+        if ($disallowedPermissionIds !== []) {
+            throw ValidationException::withMessages([
+                'permissions' =>
+                    'You cannot assign permissions that you do not currently have.',
+            ]);
+        }
     }
 
     private function normalizeName(

@@ -25,7 +25,9 @@ class BusinessSettingsController extends Controller
 
     public function index(Request $request): Response
     {
-        $user = $this->businessOwner($request);
+        $user = $this->businessUser($request);
+
+        $this->ensureCan($user, 'business_settings.view');
 
         $business = $this->tenantBusiness($user);
 
@@ -58,7 +60,9 @@ class BusinessSettingsController extends Controller
     public function update(
         Request $request,
     ): RedirectResponse {
-        $user = $this->businessOwner($request);
+        $user = $this->businessUser($request);
+
+        $this->ensureCan($user, 'business_settings.update');
 
         $businessId = (int) $user->business_id;
 
@@ -202,7 +206,7 @@ class BusinessSettingsController extends Controller
         }
     }
 
-    private function businessOwner(
+    private function businessUser(
         Request $request,
     ): User {
         /** @var User|null $user */
@@ -219,12 +223,18 @@ class BusinessSettingsController extends Controller
                 $user->business_id,
             );
 
+        return $user;
+    }
+
+    private function ensureCan(
+        User $user,
+        string $permission,
+    ): void {
         abort_unless(
-            $user->isOwner(),
+            $user->isOwner() ||
+            $user->can($permission),
             403,
         );
-
-        return $user;
     }
 
     private function tenantBusiness(

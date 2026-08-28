@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Business;
 
 use App\Http\Controllers\Controller;
+use App\Models\Invoice;
 use App\Models\User;
 use App\Services\ResponseService;
 use Carbon\Carbon;
@@ -326,7 +327,7 @@ class ReportController extends Controller
                         (clone $invoiceQuery)
                             ->where(
                                 'status',
-                                'voided',
+                                Invoice::STATUS_VOID,
                             )
                             ->count(),
 

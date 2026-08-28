@@ -17,6 +17,7 @@
             <main
                 class="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6"
             >
+                <FlashMessages />
                 <slot />
             </main>
         </div>
@@ -27,6 +28,7 @@
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AdminSidebar from '@/components/layout/AdminSidebar.vue'
 import Backdrop from '@/components/layout/Backdrop.vue'
+import FlashMessages from '@/components/common/FlashMessages.vue'
 
 import { useSidebar } from '@/composables/useSidebar'
 

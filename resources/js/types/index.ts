@@ -1,12 +1,17 @@
-export interface Admin {
-    id: number
-    name: string
-    email: string
-    phone: string | null
-}
+import type {
+    AuthenticatedAdmin,
+    AuthenticatedBusiness,
+    AuthenticatedBusinessUser,
+} from '@/types/business-auth'
+
+export type Admin = AuthenticatedAdmin
 
 export interface Auth {
-    admin: Admin | null
+    admin: AuthenticatedAdmin | null
+    user: AuthenticatedBusinessUser | null
+    business: AuthenticatedBusiness | null
+    is_owner: boolean
+    permissions: string[]
 }
 
 export interface Flash {

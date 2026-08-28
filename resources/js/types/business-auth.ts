@@ -1,3 +1,10 @@
+export interface AuthenticatedAdmin {
+    id: number
+    name: string
+    email: string
+    phone: string | null
+}
+
 export type BusinessUserType = 'owner' | 'staff'
 
 export type BusinessUserStatus =
@@ -23,6 +30,7 @@ export interface AuthenticatedBusiness {
 }
 
 export interface BusinessAuth {
+    admin: AuthenticatedAdmin | null
     user: AuthenticatedBusinessUser | null
     business: AuthenticatedBusiness | null
     is_owner: boolean

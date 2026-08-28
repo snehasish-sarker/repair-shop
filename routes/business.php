@@ -22,6 +22,7 @@ use App\Http\Controllers\Business\InvoiceIssuanceController;
 use App\Http\Controllers\Business\InvoiceItemController;
 use App\Http\Controllers\Business\InvoicePaymentController;
 use App\Http\Controllers\Business\InvoiceVoidingController;
+use App\Http\Controllers\Business\ProfileController;
 use App\Http\Controllers\Business\RepairJobController;
 use App\Http\Controllers\Business\RepairJobPartController;
 use App\Http\Controllers\Business\RepairJobServiceController;
@@ -130,6 +131,14 @@ Route::middleware([
         ->group(function (): void {
             Route::get('/', [BusinessSettingsController::class, 'index'])->name('index');
             Route::put('/', [BusinessSettingsController::class, 'update'])->name('update');
+        });
+
+    Route::prefix('profile')
+        ->name('profile.')
+        ->group(function (): void {
+            Route::get('/', [ProfileController::class, 'edit'])->name('edit');
+            Route::put('/', [ProfileController::class, 'update'])->name('update');
+            Route::put('/password', [ProfileController::class, 'updatePassword'])->name('password');
         });
 
     Route::post('/logout', [BusinessAuthController::class, 'destroy'])->name('logout');

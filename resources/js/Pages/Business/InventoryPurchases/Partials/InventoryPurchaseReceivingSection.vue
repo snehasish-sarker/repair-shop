@@ -613,11 +613,11 @@ const formatAmount = (
                                             ]
                                         "
                                         type="number"
-                                        min="0.001"
+                                        min="0.01"
                                         :max="
                                             item.remaining_quantity
                                         "
-                                        step="0.001"
+                                        step="0.01"
                                         :disabled="
                                             selectedItems[
                                                 item.id

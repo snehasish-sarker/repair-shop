@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Business;
 use App\Models\CashRegisterSession;
 use App\Models\CashRegisterTransaction;
+use App\Models\Expense;
 use App\Models\InvoicePayment;
 use App\Models\User;
 use BackedEnum;
@@ -765,6 +766,387 @@ class CashRegisterService
                     'creator',
                     'voider',
                     'invoicePayment',
+                ]);
+            },
+            3,
+        );
+    }
+
+    public function recordExpensePayment(
+        Expense $expense,
+        User $user,
+    ): CashRegisterTransaction {
+        return DB::transaction(
+            function () use (
+                $expense,
+                $user,
+            ): CashRegisterTransaction {
+                $expenseRecord = Expense::query()
+                    ->where(
+                        'business_id',
+                        $user->business_id,
+                    )
+                    ->whereKey($expense->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($expenseRecord->payment_method !== Expense::PAYMENT_METHOD_CASH) {
+                    throw ValidationException::withMessages([
+                        'payment_method' => [
+                            'Only cash expenses can be recorded in the cash register.',
+                        ],
+                    ]);
+                }
+
+                $existingTransaction =
+                    CashRegisterTransaction::query()
+                        ->where(
+                            'business_id',
+                            $user->business_id,
+                        )
+                        ->where(
+                            'expense_id',
+                            $expenseRecord->id,
+                        )
+                        ->lockForUpdate()
+                        ->first();
+
+                if ($existingTransaction) {
+                    return $existingTransaction;
+                }
+
+                $session = CashRegisterSession::query()
+                    ->forBusiness(
+                        (int) $user->business_id,
+                    )
+                    ->open()
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$session) {
+                    throw ValidationException::withMessages([
+                        'payment_method' => [
+                            'Open a cash register session before recording a cash expense.',
+                        ],
+                    ]);
+                }
+
+                $amount = $this->moneyToCents(
+                    $expenseRecord->amount,
+                    'amount',
+                );
+
+                if ($amount <= 0) {
+                    throw ValidationException::withMessages([
+                        'amount' =>
+                            'The expense amount must be greater than zero.',
+                    ]);
+                }
+
+                $occurredAt = now();
+
+                $transaction =
+                    CashRegisterTransaction::query()
+                        ->create([
+                            'business_id' =>
+                                $user->business_id,
+
+                            'cash_register_session_id' =>
+                                $session->id,
+
+                            'invoice_payment_id' => null,
+
+                            'expense_id' =>
+                                $expenseRecord->id,
+
+                            'transaction_number' =>
+                                $this->generateTransactionNumber(
+                                    $user->business_id,
+                                ),
+
+                            'status' =>
+                                CashRegisterTransaction::STATUS_RECORDED,
+
+                            'direction' =>
+                                CashRegisterTransaction::DIRECTION_CASH_OUT,
+
+                            'source' =>
+                                CashRegisterTransaction::SOURCE_EXPENSE,
+
+                            'currency' =>
+                                $session->currency,
+
+                            'amount' =>
+                                $this->formatMoney(
+                                    $amount,
+                                ),
+
+                            'occurred_at' =>
+                                $occurredAt,
+
+                            'description' =>
+                                "Cash paid for expense {$expenseRecord->expense_number}.",
+
+                            'reference' =>
+                                $expenseRecord->expense_number,
+
+                            'notes' =>
+                                $expenseRecord->notes,
+
+                            'created_by' =>
+                                $user->id,
+
+                            'voided_by' => null,
+                            'voided_at' => null,
+                            'void_reason' => null,
+                        ]);
+
+                $this->refreshSessionTotalsLocked(
+                    $session,
+                );
+
+                return $transaction->fresh([
+                    'session',
+                    'creator',
+                    'expense',
+                ]);
+            },
+            3,
+        );
+    }
+
+    public function reverseExpensePayment(
+        Expense $expense,
+        User $user,
+        string $reason,
+    ): ?CashRegisterTransaction {
+        return DB::transaction(
+            function () use (
+                $expense,
+                $user,
+                $reason,
+            ): ?CashRegisterTransaction {
+                $expenseRecord = Expense::query()
+                    ->where(
+                        'business_id',
+                        $user->business_id,
+                    )
+                    ->whereKey($expense->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $voidReason = trim($reason);
+
+                if ($voidReason === '') {
+                    throw ValidationException::withMessages([
+                        'void_reason' =>
+                            'Enter a reason for reversing the expense cash transaction.',
+                    ]);
+                }
+
+                $transaction =
+                    CashRegisterTransaction::query()
+                        ->where(
+                            'business_id',
+                            $user->business_id,
+                        )
+                        ->where(
+                            'expense_id',
+                            $expenseRecord->id,
+                        )
+                        ->where(
+                            'source',
+                            CashRegisterTransaction::SOURCE_EXPENSE,
+                        )
+                        ->lockForUpdate()
+                        ->first();
+
+                if (
+                    !$transaction ||
+                    $transaction->status ===
+                        CashRegisterTransaction::STATUS_VOIDED
+                ) {
+                    return $transaction;
+                }
+
+                $session = CashRegisterSession::query()
+                    ->where(
+                        'business_id',
+                        $user->business_id,
+                    )
+                    ->whereKey(
+                        $transaction
+                            ->cash_register_session_id,
+                    )
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $transaction->update([
+                    'status' =>
+                        CashRegisterTransaction::STATUS_VOIDED,
+
+                    'voided_by' =>
+                        $user->id,
+
+                    'voided_at' =>
+                        now(),
+
+                    'void_reason' =>
+                        $voidReason,
+                ]);
+
+                $this->refreshSessionTotalsLocked(
+                    $session,
+                );
+
+                return $transaction->fresh([
+                    'session',
+                    'creator',
+                    'voider',
+                    'expense',
+                ]);
+            },
+            3,
+        );
+    }
+
+    /**
+     * Reconciles the cash-register transaction linked to an editable
+     * expense after its payment method or amount has changed. Expenses
+     * (unlike invoice payments) are mutable, so the linked transaction
+     * must be created, updated in place, or voided to match the
+     * expense's current state rather than always creating a new row —
+     * a unique (business_id, expense_id) constraint allows at most one
+     * transaction per expense. Transactions belonging to an already
+     * closed session are left untouched so finalized session totals
+     * stay historically accurate.
+     */
+    public function syncExpensePayment(
+        Expense $expense,
+        User $user,
+    ): ?CashRegisterTransaction {
+        return DB::transaction(
+            function () use (
+                $expense,
+                $user,
+            ): ?CashRegisterTransaction {
+                $expenseRecord = Expense::query()
+                    ->where(
+                        'business_id',
+                        $user->business_id,
+                    )
+                    ->whereKey($expense->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $transaction =
+                    CashRegisterTransaction::query()
+                        ->where(
+                            'business_id',
+                            $user->business_id,
+                        )
+                        ->where(
+                            'expense_id',
+                            $expenseRecord->id,
+                        )
+                        ->lockForUpdate()
+                        ->first();
+
+                if ($transaction === null) {
+                    if (
+                        $expenseRecord->payment_method
+                        === Expense::PAYMENT_METHOD_CASH
+                    ) {
+                        return $this->recordExpensePayment(
+                            $expenseRecord,
+                            $user,
+                        );
+                    }
+
+                    return null;
+                }
+
+                $session = CashRegisterSession::query()
+                    ->where(
+                        'business_id',
+                        $user->business_id,
+                    )
+                    ->whereKey(
+                        $transaction
+                            ->cash_register_session_id,
+                    )
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (!$session->is_open) {
+                    return $transaction;
+                }
+
+                if (
+                    $expenseRecord->payment_method
+                    !== Expense::PAYMENT_METHOD_CASH
+                ) {
+                    if (
+                        $transaction->status ===
+                        CashRegisterTransaction::STATUS_RECORDED
+                    ) {
+                        $transaction->update([
+                            'status' =>
+                                CashRegisterTransaction::STATUS_VOIDED,
+
+                            'voided_by' =>
+                                $user->id,
+
+                            'voided_at' =>
+                                now(),
+
+                            'void_reason' =>
+                                'The expense payment method was changed away from cash.',
+                        ]);
+
+                        $this->refreshSessionTotalsLocked(
+                            $session,
+                        );
+                    }
+
+                    return $transaction->fresh([
+                        'session',
+                        'creator',
+                        'voider',
+                        'expense',
+                    ]);
+                }
+
+                $amount = $this->moneyToCents(
+                    $expenseRecord->amount,
+                    'amount',
+                );
+
+                $transaction->update([
+                    'status' =>
+                        CashRegisterTransaction::STATUS_RECORDED,
+
+                    'voided_by' => null,
+                    'voided_at' => null,
+                    'void_reason' => null,
+
+                    'amount' =>
+                        $this->formatMoney(
+                            $amount,
+                        ),
+
+                    'description' =>
+                        "Cash paid for expense {$expenseRecord->expense_number}.",
+                ]);
+
+                $this->refreshSessionTotalsLocked(
+                    $session,
+                );
+
+                return $transaction->fresh([
+                    'session',
+                    'creator',
+                    'expense',
                 ]);
             },
             3,

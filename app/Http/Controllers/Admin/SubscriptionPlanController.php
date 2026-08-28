@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\BusinessSubscription;
 use App\Models\SubscriptionPlan;
 use App\Services\ResponseService;
 use Illuminate\Http\RedirectResponse;
@@ -309,6 +310,16 @@ class SubscriptionPlanController extends Controller
     public function destroy(
         SubscriptionPlan $subscriptionPlan
     ): RedirectResponse {
+        $isInUse = BusinessSubscription::query()
+            ->where('subscription_plan_id', $subscriptionPlan->id)
+            ->exists();
+
+        if ($isInUse) {
+            return $this->responseService->fail(
+                'This subscription plan is assigned to a business and cannot be deleted.'
+            );
+        }
+
         try {
             $subscriptionPlan->delete();
 

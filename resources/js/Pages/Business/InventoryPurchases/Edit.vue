@@ -1454,8 +1454,8 @@ const deletePurchaseItem = (
                             id="purchase_item_quantity"
                             v-model="itemForm.quantity"
                             type="number"
-                            min="0.001"
-                            step="0.001"
+                            min="0.01"
+                            step="0.01"
                             class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:text-white"
                             :class="
                                 itemForm.errors.quantity

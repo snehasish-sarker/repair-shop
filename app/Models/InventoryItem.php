@@ -45,8 +45,8 @@ class InventoryItem extends Model
             'business_id' => 'integer',
             'cost_price' => 'decimal:2',
             'selling_price' => 'decimal:2',
-            'quantity' => 'decimal:2',
-            'reorder_level' => 'decimal:2',
+            'quantity' => 'decimal:3',
+            'reorder_level' => 'decimal:3',
         ];
     }
 

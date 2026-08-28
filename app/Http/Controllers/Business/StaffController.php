@@ -70,7 +70,7 @@ class StaffController extends Controller
             })
             ->when(
                 $status !== null,
-                fn ($query) => $query->where('status', $status === 'active'),
+                fn ($query) => $query->where('status', $status),
             )
             ->when(
                 $roleId !== null,
@@ -94,7 +94,7 @@ class StaffController extends Controller
                         'name' => $staffMember->name,
                         'email' => $staffMember->email,
                         'phone' => $staffMember->phone,
-                        'status' => (bool) $staffMember->status,
+                        'status' => $staffMember->status === 'active',
                         'role' => $role
                             ? [
                                 'id' => $role->id,
@@ -142,6 +142,8 @@ class StaffController extends Controller
             (int) $validated['role_id'],
         );
 
+        $this->ensureAssignableRole($user, $role);
+
         try {
             DB::transaction(function () use ($validated, $user, $role): void {
                 $this->businessSubscriptionService->ensureStaffCapacity(
@@ -155,7 +157,9 @@ class StaffController extends Controller
                     'email' => $validated['email'],
                     'phone' => $validated['phone'] ?? null,
                     'password' => $validated['password'],
-                    'status' => $validated['status'] ?? true,
+                    'status' => ($validated['status'] ?? true)
+                        ? 'active'
+                        : 'inactive',
                 ]);
 
                 $staff->syncRoles([$role]);
@@ -193,7 +197,7 @@ class StaffController extends Controller
                 'name' => $staffMember->name,
                 'email' => $staffMember->email,
                 'phone' => $staffMember->phone,
-                'status' => (bool) $staffMember->status,
+                'status' => $staffMember->status === 'active',
                 'role_id' => $staffMember->roles->first()?->id,
             ],
             'roles' => $this->rolesForBusiness($user),
@@ -221,6 +225,8 @@ class StaffController extends Controller
             (int) $validated['role_id'],
         );
 
+        $this->ensureAssignableRole($user, $role);
+
         try {
             DB::transaction(function () use (
                 $validated,
@@ -231,7 +237,9 @@ class StaffController extends Controller
                     'name' => $validated['name'],
                     'email' => $validated['email'],
                     'phone' => $validated['phone'] ?? null,
-                    'status' => $validated['status'] ?? true,
+                    'status' => ($validated['status'] ?? true)
+                        ? 'active'
+                        : 'inactive',
                 ];
 
                 if (!empty($validated['password'] ?? null)) {
@@ -329,6 +337,35 @@ class StaffController extends Controller
             ->where('business_id', $user->business_id)
             ->where('guard_name', 'web')
             ->firstOrFail();
+    }
+
+    private function ensureAssignableRole(User $user, Role $role): void
+    {
+        if ($user->isOwner()) {
+            return;
+        }
+
+        $ownedPermissionIds = $user
+            ->getAllPermissions()
+            ->pluck('id')
+            ->all();
+
+        $rolePermissionIds = $role
+            ->permissions()
+            ->pluck('id')
+            ->all();
+
+        $disallowedPermissionIds = array_diff(
+            $rolePermissionIds,
+            $ownedPermissionIds,
+        );
+
+        if ($disallowedPermissionIds !== []) {
+            throw ValidationException::withMessages([
+                'role_id' =>
+                    'You cannot assign a role that has permissions you do not currently have.',
+            ]);
+        }
     }
 
     /**

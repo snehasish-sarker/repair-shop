@@ -377,12 +377,12 @@ const formatQuantity = (
                         id="repair-part-quantity"
                         v-model="addForm.quantity"
                         type="number"
-                        min="0.001"
+                        min="0.01"
                         :max="
                             selectedInventoryItem
                                 ?.quantity
                         "
-                        step="0.001"
+                        step="0.01"
                         class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                         required
                     >
@@ -705,13 +705,13 @@ const formatQuantity = (
                                         editForm.quantity
                                     "
                                     type="number"
-                                    min="0.001"
+                                    min="0.01"
                                     :max="
                                         maximumEditableQuantity(
                                             part,
                                         )
                                     "
-                                    step="0.001"
+                                    step="0.01"
                                     class="w-28 rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                     required
                                 >

@@ -11,12 +11,12 @@
             <span class="mr-3 h-11 w-11 overflow-hidden rounded-full">
                 <img
                     src="/images/user/owner.jpg"
-                    :alt="admin?.name ?? 'Admin'"
+                    :alt="displayName"
                 >
             </span>
 
             <span class="mr-1 block font-medium text-theme-sm">
-                {{ admin?.name ?? 'Admin' }}
+                {{ displayName }}
             </span>
 
             <ChevronDownIcon
@@ -32,13 +32,13 @@
                 <span
                     class="block font-medium text-gray-700 text-theme-sm dark:text-gray-400"
                 >
-                    {{ admin?.name ?? 'Repair Shop Admin' }}
+                    {{ displayName }}
                 </span>
 
                 <span
                     class="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400"
                 >
-                    {{ admin?.email ?? '' }}
+                    {{ displayEmail }}
                 </span>
             </div>
 
@@ -47,15 +47,15 @@
             >
                 <li>
                     <Link
-                        href="/admin/dashboard"
+                        :href="profileHref"
                         class="group flex items-center gap-3 rounded-lg px-3 py-2 font-medium text-gray-700 text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
                         @click="closeDropdown"
                     >
-                        <LayoutDashboardIcon
+                        <UserCircleIcon
                             class="text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-300"
                         />
 
-                        Dashboard
+                        Profile
                     </Link>
                 </li>
             </ul>
@@ -91,8 +91,8 @@ import {
 
 import {
     ChevronDownIcon,
-    LayoutDashboardIcon,
     LogoutIcon,
+    UserCircleIcon,
 } from '@/icons'
 
 import type { PageProps } from '@/types'
@@ -104,6 +104,40 @@ const dropdownRef = ref<HTMLElement | null>(null)
 const loggingOut = ref(false)
 
 const admin = computed(() => page.props.auth.admin)
+const businessUser = computed(() => page.props.auth.user)
+
+// The header is shared by both the Admin and Business consoles, so it must
+// derive the identity, links, and logout guard from whichever side is
+// currently authenticated rather than assuming Admin.
+const isAdminConsole = computed<boolean>(() => admin.value !== null)
+
+const displayName = computed<string>(() => {
+    if (isAdminConsole.value) {
+        return admin.value?.name ?? 'Admin'
+    }
+
+    return businessUser.value?.name ?? 'User'
+})
+
+const displayEmail = computed<string>(() => {
+    if (isAdminConsole.value) {
+        return admin.value?.email ?? ''
+    }
+
+    return businessUser.value?.email ?? ''
+})
+
+const profileHref = computed<string>(() => {
+    return isAdminConsole.value
+        ? '/admin/profile'
+        : '/business/profile'
+})
+
+const logoutHref = computed<string>(() => {
+    return isAdminConsole.value
+        ? '/admin/logout'
+        : '/business/logout'
+})
 
 const toggleDropdown = (): void => {
     dropdownOpen.value = !dropdownOpen.value
@@ -118,7 +152,7 @@ const signOut = (): void => {
     loggingOut.value = true
 
     router.post(
-        '/admin/logout',
+        logoutHref.value,
         {},
         {
             onFinish: () => {

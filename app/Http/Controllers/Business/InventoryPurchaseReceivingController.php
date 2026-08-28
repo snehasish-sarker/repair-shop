@@ -148,9 +148,9 @@ class InventoryPurchaseReceivingController extends Controller
             'items.*.quantity' => [
                 'required',
                 'numeric',
-                'decimal:0,3',
+                'decimal:0,2',
                 'gt:0',
-                'max:999999999.999',
+                'max:999999999.99',
             ],
 
             'notes' => [
@@ -192,7 +192,7 @@ class InventoryPurchaseReceivingController extends Controller
                 'The received quantity must be greater than zero.',
 
             'items.*.quantity.decimal' =>
-                'The received quantity may contain up to three decimal places.',
+                'The received quantity may contain up to two decimal places.',
         ];
     }
 

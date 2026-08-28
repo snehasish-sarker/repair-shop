@@ -14,6 +14,7 @@ use App\Models\RepairJobService;
 use App\Models\User;
 use App\Services\InvoiceService;
 use App\Services\ResponseService;
+use BackedEnum;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1314,19 +1315,25 @@ class InvoiceController extends Controller
     private function businessCurrency(
         User $user,
     ): string {
-        $currency = Business::query()
+        $business = Business::query()
             ->whereKey(
                 $user->business_id,
             )
-            ->value('currency');
+            ->first();
 
-        if (!is_string($currency)) {
+        if ($business === null) {
             throw new RuntimeException(
                 'The business currency is unavailable.',
             );
         }
 
-        return $currency;
+        $currency = $business->currency;
+
+        if ($currency instanceof BackedEnum) {
+            return (string) $currency->value;
+        }
+
+        return (string) $currency;
     }
 
     private function generateInvoiceNumber(

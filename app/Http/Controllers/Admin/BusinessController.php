@@ -259,6 +259,16 @@ class BusinessController extends Controller
     public function destroy(
         Business $business,
     ): RedirectResponse {
+        if (
+            $business->owner_id !== null ||
+            $business->users()->exists() ||
+            $business->subscriptions()->exists()
+        ) {
+            return $this->responseService->fail(
+                'This business has an owner, staff, or subscription history and cannot be deleted. Set its status to inactive instead.',
+            );
+        }
+
         try {
             $logo = $business->logo;
 

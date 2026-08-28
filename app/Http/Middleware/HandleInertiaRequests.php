@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -21,6 +22,11 @@ class HandleInertiaRequests extends Middleware
         /** @var User|null $businessUser */
         $businessUser = $request->is('business/*')
             ? $request->user('web')
+            : null;
+
+        /** @var Admin|null $admin */
+        $admin = $request->is('admin/*')
+            ? $request->user('admin')
             : null;
 
         if ($request->is('business/*')) {
@@ -54,6 +60,14 @@ class HandleInertiaRequests extends Middleware
             ],
 
             'auth' => [
+                'admin' => $admin
+                    ? [
+                        'id' => $admin->id,
+                        'name' => $admin->name,
+                        'email' => $admin->email,
+                    ]
+                    : null,
+
                 'user' => $businessUser
                     ? [
                         'id' => $businessUser->id,

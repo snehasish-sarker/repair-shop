@@ -315,9 +315,9 @@ class InventoryPurchaseItemController extends Controller
             'quantity' => [
                 'required',
                 'numeric',
-                'decimal:0,3',
+                'decimal:0,2',
                 'gt:0',
-                'max:999999999.999',
+                'max:999999999.99',
             ],
 
             'unit_cost' => [
@@ -353,9 +353,9 @@ class InventoryPurchaseItemController extends Controller
             'quantity' => [
                 'required',
                 'numeric',
-                'decimal:0,3',
+                'decimal:0,2',
                 'gt:0',
-                'max:999999999.999',
+                'max:999999999.99',
             ],
 
             'unit_cost' => [
@@ -404,7 +404,7 @@ class InventoryPurchaseItemController extends Controller
                 'The ordered quantity must be greater than zero.',
 
             'quantity.decimal' =>
-                'The quantity may contain up to three decimal places.',
+                'The quantity may contain up to two decimal places.',
 
             'unit_cost.required' =>
                 'Please enter the unit cost.',
